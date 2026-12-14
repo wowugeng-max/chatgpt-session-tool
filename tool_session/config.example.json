@@ -1,0 +1,14 @@
+{
+  "default_group": "default",
+  "groups": [
+    {
+      "name": "default",
+      "api_base": "https://your-cloudmail-domain.example.com",
+      "admin_email": "admin@example.com",
+      "admin_password": "YOUR_ADMIN_PASSWORD",
+      "domains": [
+        "example.com"
+      ]
+    }
+  ]
+}

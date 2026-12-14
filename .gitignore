@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+pytest-of-*/
+
+# Runtime data & secrets (NEVER commit)
+tool_session/tool.db
+tool_session/tool.db-wal
+tool_session/tool.db-shm
+tool_session/config.json
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+.env
+.env.*
+
+# Exports & temporary files
+*.log
+*.zip
+accounts-export*.json
+*_access_tokens.txt
+abai_chrome_*/
+abai_register_*/
+_tmp_*
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

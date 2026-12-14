@@ -1,0 +1,1586 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>session-tool · CPA JSON &amp; ChatGPT Session 工作台</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0f14;
+    --card: #141a22;
+    --card-2: #0f141b;
+    --border: #283241;
+    --text: #e6edf3;
+    --muted: #8b98a9;
+    --cpa: #3b82f6;
+    --cpa-soft: rgba(59, 130, 246, .14);
+    --sess: #10b981;
+    --sess-soft: rgba(16, 185, 129, .14);
+    --mail: #a855f7;
+    --ok: #3fb950;
+    --warn: #d29922;
+    --bad: #f85149;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.55 "Segoe UI", "Microsoft YaHei", -apple-system, sans-serif;
+  }
+  main { max-width: 1220px; margin: 0 auto; padding: 20px 18px 64px; }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+  /* 顶部主导航标签 */
+  .tabs {
+    display: flex;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .tab {
+    background: transparent;
+    border: 1px solid transparent;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 8px 8px 0 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all .15s;
+  }
+  .tab:hover { color: var(--text); background: rgba(255,255,255,.03); }
+  .tab.active[data-tab="cpa"] { color: #93c5fd; border-bottom-color: var(--cpa); background: var(--cpa-soft); }
+  .tab.active[data-tab="session"] { color: #6ee7b7; border-bottom-color: var(--sess); background: var(--sess-soft); }
+  .tab.active[data-tab="cloudmail"] { color: #d8b4fe; border-bottom-color: var(--mail); background: rgba(168, 85, 247, .14); }
+  .pill {
+    font-size: 11px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.08);
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* 模块说明条 */
+  .banner {
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .banner.cpa { background: linear-gradient(90deg, rgba(59,130,246,.14), rgba(20,26,34,.9)); border-color: rgba(59,130,246,.35); }
+  .banner.session { background: linear-gradient(90deg, rgba(16,185,129,.14), rgba(20,26,34,.9)); border-color: rgba(16,185,129,.35); }
+  .banner-title { font-weight: 700; font-size: 15px; }
+  .banner-desc { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+
+  /* KPI 指标卡 */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    transition: border-color .15s, background .15s;
+  }
+  .kpi[data-cpa-filter], .kpi[data-sess-filter] { cursor: pointer; }
+  .kpi[data-cpa-filter]:hover { border-color: rgba(59,130,246,.55); }
+  .kpi[data-sess-filter]:hover { border-color: rgba(16,185,129,.55); }
+  .kpi.active-cpa { border-color: var(--cpa); background: rgba(59,130,246,.08); }
+  .kpi.active-sess { border-color: var(--sess); background: rgba(16,185,129,.08); }
+  .kpi .k-label { font-size: 12px; color: var(--muted); }
+  .kpi .k-val { font-size: 22px; font-weight: 700; margin-top: 2px; }
+  .kpi .k-val.ok { color: var(--ok); }
+  .kpi .k-val.warn { color: var(--warn); }
+  .kpi .k-val.bad { color: var(--bad); }
+  .kpi .k-val.cpa { color: #60a5fa; }
+  .kpi .k-val.sess { color: #34d399; }
+
+  /* 账号列表过滤 Tag 栏 */
+  .filter-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 12px;
+  }
+  .ftag {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all .15s;
+  }
+  .ftag:hover { color: var(--text); border-color: #475569; }
+  .ftag .ftag-cnt {
+    font-size: 11px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.07);
+    color: inherit;
+  }
+  .ftag.active-cpa { background: var(--cpa-soft); color: #93c5fd; border-color: rgba(59,130,246,.55); }
+  .ftag.active-sess { background: var(--sess-soft); color: #6ee7b7; border-color: rgba(16,185,129,.55); }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+  label { display: block; color: var(--muted); font-size: 12px; margin: 8px 0 4px; }
+  textarea, input[type=text], input[type=password], input[type=number], select {
+    width: 100%;
+    background: var(--card-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font: 13px/1.5 Consolas, "Microsoft YaHei", monospace;
+  }
+  textarea { min-height: 104px; resize: vertical; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .row > div { flex: 1 1 160px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+
+  button {
+    background: var(--cpa);
+    color: #fff;
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 15px;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity .15s;
+  }
+  button.sess-btn { background: var(--sess); color: #042f2e; }
+  button.ghost { background: transparent; border: 1px solid var(--border); color: var(--text); font-weight: 500; }
+  button.danger { background: rgba(248, 81, 73, .14); border: 1px solid rgba(248, 81, 73, .4); color: #fca5a5; }
+  button.sm { padding: 4px 9px; font-size: 12px; border-radius: 6px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  .chk-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--text);
+    cursor: pointer;
+    margin: 0;
+  }
+  .chk-inline input { width: auto; margin: 0; }
+
+  /* 状态与徽章 */
+  .badge {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    border: 1px solid transparent;
+  }
+  .b-ok { background: rgba(63,185,80,.14); color: var(--ok); border-color: rgba(63,185,80,.35); }
+  .b-warn { background: rgba(210,153,34,.14); color: var(--warn); border-color: rgba(210,153,34,.35); }
+  .b-bad { background: rgba(248,81,73,.14); color: var(--bad); border-color: rgba(248,81,73,.35); }
+  .b-muted { background: rgba(139,152,169,.12); color: var(--muted); border-color: rgba(139,152,169,.25); }
+  .b-cpa { background: var(--cpa-soft); color: #93c5fd; border-color: rgba(59,130,246,.35); }
+  .b-sess { background: var(--sess-soft); color: #6ee7b7; border-color: rgba(16,185,129,.35); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .table-wrap { overflow-x: auto; }
+  .mono { font-family: Consolas, monospace; font-size: 12px; }
+  .muted { color: var(--muted); font-size: 12px; }
+
+  .bar { height: 7px; background: var(--border); border-radius: 4px; overflow: hidden; margin: 8px 0; }
+  .bar > i { display: block; height: 100%; width: 0%; transition: width .25s; }
+  .bar.cpa > i { background: var(--cpa); }
+  .bar.sess > i { background: var(--sess); }
+  .events {
+    max-height: 220px;
+    overflow: auto;
+    font: 12px/1.6 Consolas, monospace;
+    color: var(--muted);
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-top: 8px;
+  }
+  .events div { white-space: pre-wrap; }
+
+  details { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-top: 12px; background: var(--card-2); }
+  summary { cursor: pointer; font-weight: 600; color: var(--text); font-size: 13px; }
+
+  /* JSON 预览弹窗 */
+  .modal-mask {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .65);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 999;
+  }
+  .modal-mask.open { display: flex; }
+  .modal {
+    width: min(760px, 100%);
+    max-height: 85vh;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .modal pre {
+    margin: 0;
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    overflow: auto;
+    font: 12px/1.55 Consolas, monospace;
+    color: #c9d1d9;
+    flex: 1;
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <div>
+      <h1>session-tool · 双通道账号凭据工作台</h1>
+      <div class="sub"><b>CPA JSON（Codex OAuth）</b> 与 <b>ChatGPT Session（网页会话）</b> 各自拥有完全隔离的独立号池，导入、运行、删除、导出互不干扰。</div>
+    </div>
+    <div class="muted" id="topMailHint">默认 Cloud Mail 组：加载中…</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="cpa">
+      <span>CPA JSON（Codex OAuth）</span>
+      <span class="pill" id="tabCpaCount">0</span>
+    </button>
+    <button class="tab" data-tab="session">
+      <span>ChatGPT Session（网页会话）</span>
+      <span class="pill" id="tabSessCount">0</span>
+    </button>
+    <button class="tab" data-tab="cloudmail">
+      <span>Cloud Mail 邮箱组</span>
+      <span class="pill" id="tabMailCount">0</span>
+    </button>
+  </div>
+
+  <!-- ===================== PANEL 1: CPA JSON ===================== -->
+  <section class="panel active" id="panel-cpa">
+    <div class="banner cpa">
+      <div>
+        <div class="banner-title">CPA JSON 通道 · Codex OAuth 凭据（type: "codex"）</div>
+        <div class="banner-desc">专注管理 <code>access_token</code> / <code>refresh_token</code> / <code>id_token</code> / <code>account_id</code>；支持导入 CPA JSON/ZIP、验活与 RT 换票、利用 Cookies 或浏览器重登补齐 RT，导出 CPA ZIP/JSON 或直推 CPA 平台。</div>
+      </div>
+      <span class="badge b-cpa">面向 chatgpt2api CPA 导入 / CPA 管理端</span>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi active-cpa" data-cpa-filter="all"><div class="k-label">CPA 号池总数</div><div class="k-val" id="cpaKpiTotal">0</div></div>
+      <div class="kpi" data-cpa-filter="ready"><div class="k-label">CPA 可导出（Codex AT）</div><div class="k-val cpa" id="cpaKpiReady">0</div></div>
+      <div class="kpi" data-cpa-filter="full"><div class="k-label">完整可续期（含 RT+AID）</div><div class="k-val ok" id="cpaKpiFull">0</div></div>
+      <div class="kpi" data-cpa-filter="missing_rt"><div class="k-label">仅有 AT 缺 RT</div><div class="k-val warn" id="cpaKpiNoRt">0</div></div>
+      <div class="kpi" data-cpa-filter="unregistered_codex"><div class="k-label">未注册 Codex</div><div class="k-val warn" id="cpaKpiUnreg">0</div></div>
+      <div class="kpi" data-cpa-filter="bad"><div class="k-label">失败 / 封禁</div><div class="k-val bad" id="cpaKpiBad">0</div></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>1 · CPA 输入与批处理</span>
+        <span class="muted">留空输入框可直接对下方勾选的号池账号执行</span>
+      </h2>
+      <label>粘贴 CPA JSON（单对象/数组）或账号 CSV（email,password[,totp_secret]）</label>
+      <textarea id="cpaInput" placeholder='{"type":"codex","email":"a@b.com","access_token":"...","refresh_token":"..."}&#10;或粘贴 JSON 数组 / CSV 行'></textarea>
+      <div class="row">
+        <div>
+          <label>或上传 CPA 文件（.json / .zip / .csv）</label>
+          <input type="file" id="cpaFile" accept=".json,.jsonl,.zip,.csv,application/json,application/zip,text/csv" />
+          <div class="muted" id="cpaFileNote" style="margin-top:4px"></div>
+        </div>
+        <div>
+          <label>执行动作</label>
+          <select id="cpaAction">
+            <option value="full">全流程补齐 CPA（验活 → RT 换票 → 补 RT / 重登）</option>
+            <option value="verify_refresh">仅验活 &amp; RT 刷新（轻量，不强制开浏览器）</option>
+            <option value="mint_rt">强制换取 Codex RT（Cookies 静默换票 / 浏览器重登）</option>
+          </select>
+        </div>
+        <div>
+          <label>新建邮箱名额（注册并换 RT）</label>
+          <input type="number" id="cpaNewBoxes" min="0" value="0" />
+        </div>
+        <div>
+          <label>Cloud Mail 组</label>
+          <select id="cpaMailGroup"></select>
+        </div>
+        <div>
+          <label>并发（浏览器模式建议 1~2）</label>
+          <input type="number" id="cpaConcurrency" min="1" max="20" value="2" />
+        </div>
+        <div>
+          <label>代理（可空=直连）</label>
+          <input type="text" id="cpaProxy" placeholder="http://127.0.0.1:7890" />
+        </div>
+      </div>
+      <div class="actions">
+        <button id="cpaRunBtn">开始 CPA 批处理</button>
+        <button class="ghost" id="cpaImportOnlyBtn">仅导入号池（不执行）</button>
+        <button class="danger" id="cpaCancelBtn" style="display:none">取消当前任务</button>
+        <label class="chk-inline"><input type="checkbox" id="cpaAllowRelogin" checked /> 验活刷新失败时允许浏览器兜底重登</label>
+        <span class="muted" id="cpaRunNote"></span>
+      </div>
+    </div>
+
+    <div class="card" id="cpaProgressCard" style="display:none">
+      <h2><span>CPA 任务进度</span><span class="muted" id="cpaProgText"></span></h2>
+      <div class="bar cpa"><i id="cpaBar"></i></div>
+      <div class="events" id="cpaEvents"></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>2 · CPA 导出与推送</span>
+        <span class="muted" id="cpaSelectedHint">未勾选账号时默认导出全部符合条件账号</span>
+      </h2>
+      <div class="actions" style="margin-top:0">
+        <button id="cpaExportZipBtn">导出 CPA ZIP（按账号分文件）</button>
+        <button class="ghost" id="cpaExportJsonBtn">导出 CPA 合并 JSON</button>
+        <button class="ghost" id="cpaExportTxtBtn" title="仅导出 CPA / Codex OAuth 的 access_token，自动排除 ChatGPT 网页 AT，下载为 cpa_codex_access_tokens.txt">导出 CPA (Codex) AT (TXT)</button>
+        <button class="ghost" id="cpaExportWebTxtBtn" title="单独导出未注册 Codex / 仅含 ChatGPT 网页 AT 的账号 access_token，自动排除 CPA Codex AT，下载为 chatgpt_web_access_tokens.txt">导出网页 Web AT (TXT，含未注册 Codex)</button>
+        <label class="chk-inline"><input type="checkbox" id="cpaOnlyRt" /> 仅导出含 RT 的完整 CPA</label>
+        <label class="chk-inline"><input type="checkbox" id="cpaIncludePending" /> 包含已导入未验活账号</label>
+      </div>
+      <div class="muted" id="cpaExportNote" style="margin-top:8px">说明：CPA AT（<code>cpa_codex_access_tokens.txt</code>）与网页 Web AT（<code>chatgpt_web_access_tokens.txt</code>）严格分开导出，互不混入。</div>
+      <details>
+        <summary>直推到 CPA 管理平台（/v0/management/auth-files）</summary>
+        <div class="row" style="margin-top:8px">
+          <div><label>CPA API URL</label><input type="text" id="cpaApiUrl" placeholder="https://cpa.example.com" /></div>
+          <div><label>CPA API Key</label><input type="password" id="cpaApiKey" placeholder="Bearer token" /></div>
+        </div>
+        <div class="actions">
+          <button class="ghost" id="cpaUploadBtn">推送符合条件的 CPA 账号</button>
+          <span class="muted" id="cpaUploadNote"></span>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>3 · CPA 账号列表 <span class="muted" id="cpaTableSelBadge" style="font-weight:400;margin-left:8px"></span></span>
+        <div class="actions" style="margin:0">
+          <button class="ghost sm" id="cpaSelectAllVisibleBtn">全选当前</button>
+          <button class="ghost sm" id="cpaClearSelBtn">清空勾选</button>
+          <button class="ghost sm" id="cpaReloadBtn">刷新</button>
+          <button class="danger sm" id="cpaDeleteSelBtn">删除勾选</button>
+        </div>
+      </h2>
+      <div class="filter-tags" id="cpaFilterTags">
+        <button type="button" class="ftag active-cpa" data-cpa-filter="all">全部 <span class="ftag-cnt" id="cpaTagAll">0</span></button>
+        <button type="button" class="ftag" data-cpa-filter="full">完整可续期（含 RT） <span class="ftag-cnt" id="cpaTagFull">0</span></button>
+        <button type="button" class="ftag" data-cpa-filter="ready">CPA 可用（Codex AT） <span class="ftag-cnt" id="cpaTagReady">0</span></button>
+        <button type="button" class="ftag" data-cpa-filter="missing_rt">仅有 AT 缺 RT <span class="ftag-cnt" id="cpaTagNoRt">0</span></button>
+        <button type="button" class="ftag" data-cpa-filter="web_at">仅 Web AT（非 Codex） <span class="ftag-cnt" id="cpaTagWebAt">0</span></button>
+        <button type="button" class="ftag" data-cpa-filter="pending">待处理（pending） <span class="ftag-cnt" id="cpaTagPending">0</span></button>
+        <button type="button" class="ftag" data-cpa-filter="unregistered_codex">未注册 Codex <span class="ftag-cnt" id="cpaTagUnreg">0</span></button>
+        <button type="button" class="ftag" data-cpa-filter="bad">失败 / 封禁 <span class="ftag-cnt" id="cpaTagBad">0</span></button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="cpaCheckAll" /></th>
+              <th>邮箱</th>
+              <th>CPA 状态</th>
+              <th>AT / 剩余有效期</th>
+              <th>RT</th>
+              <th>ID Token</th>
+              <th>Account ID</th>
+              <th>CPA 消息</th>
+              <th>更新时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="cpaTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PANEL 2: CHATGPT SESSION ===================== -->
+  <section class="panel" id="panel-session">
+    <div class="banner session">
+      <div>
+        <div class="banner-title">ChatGPT Session 通道 · 网页端会话（type: "chatgpt_session"）</div>
+        <div class="banner-desc">专注管理网页端 <code>cookies</code> / <code>session_token</code> / 网页 <code>access_token</code>；支持 CSV 与 accounts-export JSON 导入、Chrome 真实登录/注册取网页会话、session_token 轻量续期与 Session ZIP/JSON 导出。</div>
+      </div>
+      <span class="badge b-sess">面向 chatgpt2api Session 导入</span>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi active-sess" data-sess-filter="all"><div class="k-label">Session 号池总数</div><div class="k-val" id="sessKpiTotal">0</div></div>
+      <div class="kpi" data-sess-filter="web_ready"><div class="k-label">完整网页会话（含 Cookies/ST）</div><div class="k-val ok" id="sessKpiWebReady">0</div></div>
+      <div class="kpi" data-sess-filter="ready"><div class="k-label">Session 可导出</div><div class="k-val sess" id="sessKpiReady">0</div></div>
+      <div class="kpi" data-sess-filter="at_only"><div class="k-label">仅 AT 缺 Cookies</div><div class="k-val warn" id="sessKpiAtOnly">0</div></div>
+      <div class="kpi" data-sess-filter="bad"><div class="k-label">失败 / 封禁</div><div class="k-val bad" id="sessKpiBad">0</div></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>1 · ChatGPT Session 输入与批处理</span>
+        <span class="muted">留空输入框可直接对下方勾选的号池账号执行</span>
+      </h2>
+      <label>粘贴账号 CSV（email,password[,totp_secret]）或 accounts-export / Session JSON</label>
+      <textarea id="sessInput" placeholder="a@b.com,pass123&#10;c@d.com,pass456,JBSWY3DPEHPK3PXP&#10;或粘贴 accounts-export JSON"></textarea>
+      <div class="row">
+        <div>
+          <label>或上传文件（.csv / .json / .zip）</label>
+          <input type="file" id="sessFile" accept=".csv,.json,.jsonl,.zip,text/csv,application/json,application/zip" />
+          <div class="muted" id="sessFileNote" style="margin-top:4px"></div>
+        </div>
+        <div>
+          <label>执行动作</label>
+          <select id="sessAction">
+            <option value="acquire">获取 / 刷新网页会话（验活 → session_token 刷新 → 浏览器重登）</option>
+            <option value="verify">仅验活现有网页会话（不弹浏览器）</option>
+            <option value="relogin">强制浏览器重登（提取全新 Cookies + Session）</option>
+          </select>
+        </div>
+        <div>
+          <label>新建邮箱名额（注册拿网页会话）</label>
+          <input type="number" id="sessNewBoxes" min="0" value="0" />
+        </div>
+        <div>
+          <label>Cloud Mail 组</label>
+          <select id="sessMailGroup"></select>
+        </div>
+        <div>
+          <label>并发（浏览器模式建议 1~2）</label>
+          <input type="number" id="sessConcurrency" min="1" max="20" value="2" />
+        </div>
+        <div>
+          <label>代理（可空=直连）</label>
+          <input type="text" id="sessProxy" placeholder="http://127.0.0.1:7890" />
+        </div>
+      </div>
+      <div class="actions">
+        <button class="sess-btn" id="sessRunBtn">开始获取 ChatGPT Session</button>
+        <button class="ghost" id="sessImportOnlyBtn">仅导入号池（不执行）</button>
+        <button class="danger" id="sessCancelBtn" style="display:none">取消当前任务</button>
+        <label class="chk-inline"><input type="checkbox" id="sessRequireCookies" checked /> 缺网页 Cookies/Session Token 时必须浏览器重登补齐</label>
+        <span class="muted" id="sessRunNote"></span>
+      </div>
+    </div>
+
+    <div class="card" id="sessProgressCard" style="display:none">
+      <h2><span>ChatGPT Session 任务进度</span><span class="muted" id="sessProgText"></span></h2>
+      <div class="bar sess"><i id="sessBar"></i></div>
+      <div class="events" id="sessEvents"></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>2 · ChatGPT Session 导出</span>
+        <span class="muted" id="sessSelectedHint">未勾选账号时默认导出全部符合条件账号</span>
+      </h2>
+      <div class="actions" style="margin-top:0">
+        <button class="sess-btn" id="sessExportZipBtn">导出 Session ZIP（{email}.session.json）</button>
+        <button class="ghost" id="sessExportJsonBtn">导出 Session 合并 JSON</button>
+        <button class="ghost" id="sessExportTxtBtn" title="仅导出 ChatGPT 网页端 access_token，自动排除 CPA / Codex AT，下载为 chatgpt_session_access_tokens.txt">导出 ChatGPT Access Token (TXT，一行一个)</button>
+        <label class="chk-inline"><input type="checkbox" id="sessOnlyCookies" checked /> 仅导出含真实网页 Cookies / session_token</label>
+        <label class="chk-inline"><input type="checkbox" id="sessIncludePending" /> 包含已导入未验活账号</label>
+      </div>
+      <div class="muted" id="sessExportNote" style="margin-top:8px">说明：ChatGPT TXT 仅导出网页端 Access Token（<code>chatgpt_session_access_tokens.txt</code>），自动排除 CPA / Codex AT。</div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>3 · ChatGPT Session 账号列表 <span class="muted" id="sessTableSelBadge" style="font-weight:400;margin-left:8px"></span></span>
+        <div class="actions" style="margin:0">
+          <button class="ghost sm" id="sessSelectAllVisibleBtn">全选当前</button>
+          <button class="ghost sm" id="sessClearSelBtn">清空勾选</button>
+          <button class="ghost sm" id="sessReloadBtn">刷新</button>
+          <button class="danger sm" id="sessDeleteSelBtn">删除勾选</button>
+        </div>
+      </h2>
+      <div class="filter-tags" id="sessFilterTags">
+        <button type="button" class="ftag active-sess" data-sess-filter="all">全部 <span class="ftag-cnt" id="sessTagAll">0</span></button>
+        <button type="button" class="ftag" data-sess-filter="web_ready">完整网页会话 <span class="ftag-cnt" id="sessTagWebReady">0</span></button>
+        <button type="button" class="ftag" data-sess-filter="ready">Session 可导出 <span class="ftag-cnt" id="sessTagReady">0</span></button>
+        <button type="button" class="ftag" data-sess-filter="at_only">仅 AT 缺 Cookies <span class="ftag-cnt" id="sessTagAtOnly">0</span></button>
+        <button type="button" class="ftag" data-sess-filter="pending">待处理（pending） <span class="ftag-cnt" id="sessTagPending">0</span></button>
+        <button type="button" class="ftag" data-sess-filter="bad">失败 / 封禁 <span class="ftag-cnt" id="sessTagBad">0</span></button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="sessCheckAll" /></th>
+              <th>邮箱</th>
+              <th>Session 状态</th>
+              <th>Cookies / ST</th>
+              <th>Web AT / 有效期</th>
+              <th>登录凭据</th>
+              <th>Session 消息</th>
+              <th>更新时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="sessTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PANEL 3: CLOUD MAIL ===================== -->
+  <section class="panel" id="panel-cloudmail">
+    <div class="card">
+      <h2><span>Cloud Mail 管理员组（按邮箱域名路由 OTP / 批量新建邮箱）</span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>组名</th><th>api_base</th><th>管理员邮箱</th><th>托管域名</th><th>操作</th></tr></thead>
+          <tbody id="groups"></tbody>
+        </table>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <div><label>组名</label><input type="text" id="gName" placeholder="default" /></div>
+        <div><label>api_base</label><input type="text" id="gApi" placeholder="https://mx.example.com" /></div>
+        <div><label>管理员邮箱</label><input type="text" id="gAdmin" placeholder="admin@example.com" /></div>
+        <div><label>管理员密码</label><input type="password" id="gPass" /></div>
+        <div><label>域名（逗号分隔）</label><input type="text" id="gDomains" placeholder="example.com" /></div>
+      </div>
+      <div class="actions">
+        <button id="gSave">保存组</button>
+        <button class="ghost" id="gTest">测试当前填写</button>
+        <span class="muted" id="gnote"></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- JSON 预览弹窗 -->
+<div class="modal-mask" id="jsonModal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <strong id="modalTitle">JSON 预览</strong>
+      <div class="actions" style="margin:0">
+        <button class="ghost sm" id="modalCopyBtn">复制 JSON</button>
+        <button class="ghost sm" id="modalCloseBtn">关闭</button>
+      </div>
+    </div>
+    <pre id="modalPre"></pre>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (str) => String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function readJsonSafe(resp) {
+  const text = await resp.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { detail: text.trim().slice(0, 240) || `HTTP ${resp.status}` };
+  }
+}
+
+const state = {
+  cpaAccounts: [],
+  sessAccounts: [],
+  cpaSelected: new Set(),
+  sessSelected: new Set(),
+  cpaFilter: "all",
+  sessFilter: "all",
+  cpaVisibleCount: 0,
+  sessVisibleCount: 0,
+  groups: [],
+  defaultGroup: "",
+  cpaTaskId: null,
+  sessTaskId: null,
+  cpaTimer: null,
+  sessTimer: null,
+};
+
+function fmtTTL(sec) {
+  if (sec === null || sec === undefined) return "—";
+  if (sec <= 0) return "已过期";
+  const h = Math.floor(sec / 3600);
+  const d = Math.floor(h / 24);
+  if (d >= 1) return `${d}天${h % 24}h`;
+  if (h >= 1) return `${h}h`;
+  return `${Math.max(1, Math.floor(sec / 60))}m`;
+}
+
+function statusBadge(status) {
+  const s = String(status || "pending");
+  if (["ok", "refreshed", "relogged", "registered"].includes(s)) return `<span class="badge b-ok">${esc(s)}</span>`;
+  if (s === "unregistered_codex") return '<span class="badge b-warn">未注册 Codex</span>';
+  if (s === "banned") return `<span class="badge b-warn">${esc(s)}</span>`;
+  if (s === "failed") return `<span class="badge b-bad">${esc(s)}</span>`;
+  return `<span class="badge b-muted">${esc(s)}</span>`;
+}
+
+// ---------- 标签页切换 ----------
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const target = btn.dataset.tab;
+    document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${target}`));
+  });
+});
+
+// ---------- JSON 预览弹窗 ----------
+function openJsonModal(title, payload) {
+  $("modalTitle").textContent = title;
+  $("modalPre").textContent = JSON.stringify(payload, null, 2);
+  $("jsonModal").classList.add("open");
+}
+$("modalCloseBtn").addEventListener("click", () => $("jsonModal").classList.remove("open"));
+$("jsonModal").addEventListener("click", (e) => { if (e.target === $("jsonModal")) $("jsonModal").classList.remove("open"); });
+$("modalCopyBtn").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("modalPre").textContent);
+    $("modalCopyBtn").textContent = "已复制";
+    setTimeout(() => { $("modalCopyBtn").textContent = "复制 JSON"; }, 1200);
+  } catch {}
+});
+
+// ---------- CPA JSON 面板 ----------
+function getSelectedEmails(selector) {
+  if (selector === ".cpa-row-chk") return Array.from(state.cpaSelected);
+  if (selector === ".sess-row-chk") return Array.from(state.sessSelected);
+  return Array.from(document.querySelectorAll(`${selector}:checked`)).map((el) => el.value);
+}
+
+function updateSelectedHints() {
+  const cpaSel = state.cpaSelected.size;
+  $("cpaSelectedHint").textContent = cpaSel
+    ? `已勾选 ${cpaSel} / 当前筛选 ${state.cpaVisibleCount} 个账号（导出/推送/执行仅针对勾选）`
+    : `当前筛选 ${state.cpaVisibleCount} 个账号 · 未勾选时默认导出全部符合条件账号`;
+  if ($("cpaTableSelBadge")) {
+    $("cpaTableSelBadge").textContent = `已勾选 ${cpaSel} / 当前 ${state.cpaVisibleCount}（总计 ${state.cpaAccounts.length}）`;
+  }
+  const sessSel = state.sessSelected.size;
+  $("sessSelectedHint").textContent = sessSel
+    ? `已勾选 ${sessSel} / 当前筛选 ${state.sessVisibleCount} 个账号（导出/执行仅针对勾选）`
+    : `当前筛选 ${state.sessVisibleCount} 个账号 · 未勾选时默认导出全部符合条件账号`;
+  if ($("sessTableSelBadge")) {
+    $("sessTableSelBadge").textContent = `已勾选 ${sessSel} / 当前 ${state.sessVisibleCount}（总计 ${state.sessAccounts.length}）`;
+  }
+}
+
+function syncCheckAllState(checkAllId, visibleEmails, selectedSet) {
+  const el = $(checkAllId);
+  if (!el) return;
+  const total = visibleEmails.length;
+  let checkedCount = 0;
+  for (const em of visibleEmails) {
+    if (selectedSet.has(em)) checkedCount += 1;
+  }
+  el.checked = total > 0 && checkedCount === total;
+  el.indeterminate = checkedCount > 0 && checkedCount < total;
+}
+
+function filterCpaRows(accounts, filter) {
+  return accounts.filter((r) => {
+    if (filter === "full") return r.cpa_full_ready;
+    if (filter === "ready") return r.cpa_ready;
+    if (filter === "missing_rt") return r.at_no_rt ?? (r.has_at && !r.has_rt && !["banned", "failed", "unregistered_codex"].includes(r.status));
+    if (filter === "web_at") return r.is_web_at;
+    if (filter === "pending") return r.status === "pending";
+    if (filter === "unregistered_codex") return r.status === "unregistered_codex";
+    if (filter === "bad") return r.status === "failed" || r.status === "banned";
+    return true;
+  });
+}
+
+function setCpaFilter(nextFilter) {
+  state.cpaFilter = nextFilter || "all";
+  document.querySelectorAll("[data-cpa-filter]").forEach((el) => {
+    el.classList.toggle("active-cpa", el.dataset.cpaFilter === state.cpaFilter);
+  });
+  renderCpaTable();
+}
+
+async function loadCpaAccounts() {
+  const data = await (await fetch("/api/cpa/accounts")).json();
+  state.cpaAccounts = data.accounts || [];
+  const validEmails = new Set(state.cpaAccounts.map((r) => r.email));
+  state.cpaSelected.forEach((em) => { if (!validEmails.has(em)) state.cpaSelected.delete(em); });
+  const s = data.summary || {};
+  $("tabCpaCount").textContent = String(s.ready || 0);
+  $("cpaKpiTotal").textContent = String(s.total || 0);
+  $("cpaKpiReady").textContent = String(s.ready || 0);
+  $("cpaKpiFull").textContent = String(s.full_ready || 0);
+  $("cpaKpiNoRt").textContent = String(s.missing_rt || 0);
+  $("cpaKpiUnreg").textContent = String(s.unregistered_codex || 0);
+  $("cpaKpiBad").textContent = String(s.failed_or_banned || 0);
+  $("cpaTagAll").textContent = String(s.total || 0);
+  $("cpaTagFull").textContent = String(s.full_ready || 0);
+  $("cpaTagReady").textContent = String(s.ready || 0);
+  $("cpaTagNoRt").textContent = String(s.missing_rt || 0);
+  $("cpaTagWebAt").textContent = String(s.web_at_only || 0);
+  $("cpaTagPending").textContent = String(s.pending || 0);
+  $("cpaTagUnreg").textContent = String(s.unregistered_codex || 0);
+  $("cpaTagBad").textContent = String(s.failed_or_banned || 0);
+  renderCpaTable();
+}
+
+function renderCpaTable() {
+  const rows = filterCpaRows(state.cpaAccounts, state.cpaFilter);
+  state.cpaVisibleCount = rows.length;
+  // 严格跟随当前过滤结果裁剪勾选集合，避免隐藏账号残留被误操作
+  const visibleEmails = rows.map((r) => r.email);
+  const visibleSet = new Set(visibleEmails);
+  state.cpaSelected.forEach((em) => { if (!visibleSet.has(em)) state.cpaSelected.delete(em); });
+
+  $("cpaTableBody").innerHTML = rows.map((r) => {
+    const checked = state.cpaSelected.has(r.email) ? "checked" : "";
+    const kindBadge = r.token_kind === "codex"
+      ? '<span class="badge b-cpa">Codex</span> '
+      : r.token_kind === "chatgpt_web"
+        ? '<span class="badge b-warn">Web AT</span> '
+        : "";
+    const atBadge = !r.has_at
+      ? '<span class="badge b-muted">无 AT</span>'
+      : r.is_expired
+        ? `${kindBadge}<span class="badge b-bad">已过期</span>`
+        : r.is_expiring
+          ? `${kindBadge}<span class="badge b-warn">临期 ${esc(fmtTTL(r.expires_in))}</span>`
+          : `${kindBadge}<span class="badge b-ok">${esc(fmtTTL(r.expires_in))}</span>`;
+    return `
+      <tr>
+        <td><input type="checkbox" class="cpa-row-chk" value="${esc(r.email)}" ${checked} /></td>
+        <td class="mono">${esc(r.email)}</td>
+        <td>${statusBadge(r.status)}</td>
+        <td>${atBadge}</td>
+        <td>${r.has_rt ? '<span class="badge b-ok">✓ RT</span>' : '<span class="badge b-muted">缺 RT</span>'}</td>
+        <td>${r.has_id_token ? '<span class="badge b-ok">✓</span>' : '<span class="muted">—</span>'}</td>
+        <td class="mono muted">${esc((r.account_id || "").slice(0, 14) || "—")}</td>
+        <td class="muted">${esc((r.message || "").slice(0, 60))}</td>
+        <td class="muted">${esc((r.updated_at || "").slice(0, 19).replace("T", " "))}</td>
+        <td style="white-space:nowrap">
+          <button class="ghost sm" data-cpa-preview="${esc(r.email)}">JSON</button>
+          <button class="ghost sm" data-cpa-one="${esc(r.email)}">刷新</button>
+        </td>
+      </tr>`;
+  }).join("");
+
+  document.querySelectorAll(".cpa-row-chk").forEach((c) => c.addEventListener("change", () => {
+    if (c.checked) state.cpaSelected.add(c.value); else state.cpaSelected.delete(c.value);
+    syncCheckAllState("cpaCheckAll", visibleEmails, state.cpaSelected);
+    updateSelectedHints();
+  }));
+  syncCheckAllState("cpaCheckAll", visibleEmails, state.cpaSelected);
+  document.querySelectorAll("[data-cpa-preview]").forEach((btn) => btn.addEventListener("click", async () => {
+    const resp = await fetch(`/api/cpa/preview/${encodeURIComponent(btn.dataset.cpaPreview)}`);
+    const data = await resp.json();
+    openJsonModal(`CPA JSON · ${data.email}`, data.payload);
+  }));
+  document.querySelectorAll("[data-cpa-one]").forEach((btn) => btn.addEventListener("click", () => {
+    startCpaRun([btn.dataset.cpaOne], true);
+  }));
+  updateSelectedHints();
+}
+
+document.querySelectorAll("[data-cpa-filter]").forEach((el) => {
+  el.addEventListener("click", () => setCpaFilter(el.dataset.cpaFilter));
+});
+$("cpaReloadBtn").addEventListener("click", loadCpaAccounts);
+$("cpaCheckAll").addEventListener("change", (e) => {
+  const checked = e.target.checked;
+  state.cpaSelected.clear();
+  document.querySelectorAll(".cpa-row-chk").forEach((c) => {
+    c.checked = checked;
+    if (checked) state.cpaSelected.add(c.value);
+  });
+  $("cpaCheckAll").indeterminate = false;
+  updateSelectedHints();
+});
+$("cpaSelectAllVisibleBtn").addEventListener("click", () => {
+  state.cpaSelected.clear();
+  document.querySelectorAll(".cpa-row-chk").forEach((c) => {
+    c.checked = true;
+    state.cpaSelected.add(c.value);
+  });
+  $("cpaCheckAll").checked = state.cpaVisibleCount > 0;
+  $("cpaCheckAll").indeterminate = false;
+  updateSelectedHints();
+});
+$("cpaClearSelBtn").addEventListener("click", () => {
+  state.cpaSelected.clear();
+  document.querySelectorAll(".cpa-row-chk").forEach((c) => { c.checked = false; });
+  $("cpaCheckAll").checked = false;
+  $("cpaCheckAll").indeterminate = false;
+  updateSelectedHints();
+});
+
+$("cpaFile").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  $("cpaFileNote").textContent = `正在解析 ${file.name}…`;
+  $("cpaRunNote").textContent = `正在导入 ${file.name}…`;
+  try {
+    const resp = await fetch("/api/cpa/import-file", { method: "POST", body: fd });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+    state.cpaFilter = "all";
+    document.querySelectorAll("[data-cpa-filter]").forEach((el) => {
+      el.classList.toggle("active-cpa", el.dataset.cpaFilter === "all");
+    });
+    state.cpaSelected = new Set(data.emails || []);
+    $("cpaFileNote").textContent = `✓ 已读取 ${file.name}（识别 ${data.imported} 个账号，已导入 CPA 号池并自动勾选）`;
+    $("cpaRunNote").textContent = `已导入 ${data.imported} 个账号到 CPA 号池，可直接点「开始 CPA 批处理」`;
+    await loadCpaAccounts();
+  } catch (err) {
+    $("cpaFileNote").textContent = `✗ 导入失败: ${err.message}`;
+    $("cpaRunNote").textContent = `导入失败: ${err.message}`;
+  } finally {
+    e.target.value = "";
+  }
+});
+
+$("cpaImportOnlyBtn").addEventListener("click", async () => {
+  const text = $("cpaInput").value.trim();
+  if (!text) { $("cpaRunNote").textContent = "输入框为空"; return; }
+  const resp = await fetch("/api/cpa/import", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (resp.ok) {
+    state.cpaFilter = "all";
+    document.querySelectorAll("[data-cpa-filter]").forEach((el) => {
+      el.classList.toggle("active-cpa", el.dataset.cpaFilter === "all");
+    });
+    state.cpaSelected = new Set(data.emails || []);
+    $("cpaRunNote").textContent = `已导入 ${data.imported} 个账号到 CPA 号池并自动勾选`;
+  } else {
+    $("cpaRunNote").textContent = `失败: ${data.detail || resp.status}`;
+  }
+  loadCpaAccounts();
+});
+
+async function startCpaRun(overrideEmails = null, skipInput = false) {
+  if ($("cpaRunBtn").disabled) {
+    $("cpaRunNote").textContent = "已有 CPA 任务运行中，请先取消或等待完成";
+    return;
+  }
+  $("cpaRunBtn").disabled = true;
+  $("cpaRunNote").textContent = "提交 CPA 任务…";
+  try {
+    const selected = overrideEmails ?? getSelectedEmails(".cpa-row-chk");
+    const resp = await fetch("/api/cpa/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: $("cpaAction").value,
+        input_text: skipInput ? "" : $("cpaInput").value,
+        emails: selected,
+        new_mailboxes: skipInput ? 0 : Number($("cpaNewBoxes").value || 0),
+        cloudmail_group: $("cpaMailGroup").value || "",
+        concurrency: Number($("cpaConcurrency").value || 2),
+        proxy: $("cpaProxy").value.trim(),
+        allow_relogin: $("cpaAllowRelogin").checked,
+      }),
+    });
+    const data = await readJsonSafe(resp);
+    if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+    attachCpaTask(data.task_id, `CPA 任务 ${data.task_id}（${data.total} 个账号）`);
+  } catch (err) {
+    $("cpaRunNote").textContent = `失败: ${err.message}`;
+    $("cpaRunBtn").disabled = false;
+  }
+}
+
+function attachCpaTask(taskId, noteText) {
+  state.cpaTaskId = taskId;
+  $("cpaRunBtn").disabled = true;
+  $("cpaRunNote").textContent = noteText || `CPA 任务 ${taskId}`;
+  $("cpaProgressCard").style.display = "";
+  $("cpaCancelBtn").style.display = "";
+  $("cpaCancelBtn").disabled = false;
+  $("cpaCancelBtn").textContent = "取消当前任务";
+  pollCpaTask(taskId);
+}
+
+function pollCpaTask(taskId) {
+  clearTimeout(state.cpaTimer);
+  const step = async () => {
+    const resp = await fetch(`/api/cpa/task/${taskId}`);
+    if (!resp.ok) {
+      $("cpaRunBtn").disabled = false;
+      $("cpaCancelBtn").style.display = "none";
+      state.cpaTaskId = null;
+      return;
+    }
+    const task = await resp.json();
+    $("cpaBar").style.width = task.total ? `${Math.round((task.done / task.total) * 100)}%` : "0%";
+    const activeList = task.active_emails || [];
+    const activeTxt = activeList.length ? ` · 进行中(${activeList.length}): ${activeList.slice(0, 5).join(", ")}` : "";
+    $("cpaProgText").textContent = `${task.status} · ${task.done}/${task.total} · 并发 ${task.concurrency || 1}（成功 ${task.ok || 0} / 失败 ${task.failed || 0}）${activeTxt}`;
+    $("cpaEvents").innerHTML = (task.events || []).map((ev) => `<div>${esc(ev.message)}</div>`).join("");
+    $("cpaEvents").scrollTop = $("cpaEvents").scrollHeight;
+    loadCpaAccounts();
+    if (task.status === "running" || task.status === "cancelling") {
+      if (task.status === "cancelling") {
+        $("cpaCancelBtn").disabled = true;
+        $("cpaCancelBtn").textContent = "正在取消…";
+        $("cpaRunNote").textContent = "正在取消 CPA 任务并关闭浏览器…";
+      }
+      state.cpaTimer = setTimeout(step, task.status === "cancelling" ? 600 : 2000);
+    } else {
+      $("cpaRunBtn").disabled = false;
+      $("cpaCancelBtn").style.display = "none";
+      $("cpaCancelBtn").disabled = false;
+      $("cpaCancelBtn").textContent = "取消当前任务";
+      state.cpaTaskId = null;
+      $("cpaRunNote").textContent = task.status === "cancelled" ? "CPA 任务已取消" : `CPA 任务结束：${task.status}`;
+    }
+  };
+  step();
+}
+
+$("cpaRunBtn").addEventListener("click", () => startCpaRun());
+$("cpaCancelBtn").addEventListener("click", async () => {
+  if (!state.cpaTaskId) return;
+  $("cpaCancelBtn").disabled = true;
+  $("cpaCancelBtn").textContent = "正在取消…";
+  $("cpaRunNote").textContent = "正在取消 CPA 任务并关闭浏览器…";
+  try {
+    const resp = await fetch(`/api/cpa/task/${state.cpaTaskId}/cancel`, { method: "POST" });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.detail || resp.status);
+    }
+    pollCpaTask(state.cpaTaskId);
+  } catch (err) {
+    $("cpaRunNote").textContent = `取消失败: ${err.message}`;
+    $("cpaCancelBtn").disabled = false;
+    $("cpaCancelBtn").textContent = "取消当前任务";
+  }
+});
+
+function buildCpaExportQuery() {
+  const qs = new URLSearchParams();
+  if ($("cpaOnlyRt").checked) qs.set("only_with_rt", "true");
+  if ($("cpaIncludePending").checked) qs.set("include_unverified", "true");
+  const sel = getSelectedEmails(".cpa-row-chk");
+  if (sel.length && sel.length < state.cpaAccounts.length) qs.set("emails", sel.join(","));
+  return qs.toString();
+}
+async function downloadTxtExport(url, bodyPayload, fallbackFilename, noteEl, label, ctx = {}) {
+  noteEl.textContent = `正在导出 ${label}…`;
+  try {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(bodyPayload),
+    });
+    if (!resp.ok) {
+      const err = await readJsonSafe(resp);
+      throw new Error(err.detail || `HTTP ${resp.status}`);
+    }
+    const text = await resp.text();
+    const lines = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    const count = lines.length;
+    if (count <= 0) {
+      const selCount = Number(ctx.selectedCount || 0);
+      const poolReady = Number(ctx.poolReadyCount || 0);
+      if (selCount > 0 && poolReady > 0) {
+        noteEl.textContent = `未导出：当前仅针对已勾选的 ${selCount} 个账号导出，其中 0 个符合 ${label} 条件（全号池共有 ${poolReady} 个可导出；请点「清空勾选」直接导出全部，或先切换到可用筛选标签再勾选）`;
+      } else {
+        noteEl.textContent = `未导出：当前没有符合条件的 ${label}（已按 token 类型隔离过滤）`;
+      }
+      return;
+    }
+    const cd = resp.headers.get("Content-Disposition") || "";
+    const m = cd.match(/filename="([^"]+)"/i);
+    const filename = (m && m[1]) || fallbackFilename;
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    const objUrl = URL.createObjectURL(blob);
+    a.href = objUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
+    noteEl.textContent = `✓ 已导出 ${count} 条 ${label}（${filename}）`;
+  } catch (err) {
+    noteEl.textContent = `导出失败: ${err.message}`;
+  }
+}
+
+$("cpaExportZipBtn").addEventListener("click", () => { window.location.href = `/api/cpa/export/zip?${buildCpaExportQuery()}`; });
+$("cpaExportJsonBtn").addEventListener("click", () => { window.location.href = `/api/cpa/export/json?${buildCpaExportQuery()}`; });
+$("cpaExportTxtBtn").addEventListener("click", () => {
+  const sel = getSelectedEmails(".cpa-row-chk");
+  const poolReadyCount = state.cpaAccounts.filter((r) => r.cpa_ready).length;
+  downloadTxtExport(
+    "/api/cpa/export/txt",
+    {
+      only_with_rt: $("cpaOnlyRt").checked,
+      include_unverified: $("cpaIncludePending").checked,
+      emails: sel.length && sel.length < state.cpaAccounts.length ? sel : [],
+    },
+    "cpa_codex_access_tokens.txt",
+    $("cpaExportNote"),
+    "CPA (Codex) Access Token",
+    { selectedCount: sel.length, poolReadyCount },
+  );
+});
+$("cpaExportWebTxtBtn").addEventListener("click", () => {
+  const sel = getSelectedEmails(".cpa-row-chk");
+  const poolReadyCount = state.cpaAccounts.filter((r) => r.is_web_at && !["banned", "failed"].includes(r.status)).length;
+  downloadTxtExport(
+    "/api/cpa/export/web-txt",
+    {
+      emails: sel.length && sel.length < state.cpaAccounts.length ? sel : [],
+    },
+    "chatgpt_web_access_tokens.txt",
+    $("cpaExportNote"),
+    "ChatGPT 网页 Web Access Token",
+    { selectedCount: sel.length, poolReadyCount },
+  );
+});
+
+$("cpaUploadBtn").addEventListener("click", async () => {
+  $("cpaUploadBtn").disabled = true;
+  $("cpaUploadNote").textContent = "正在推送…";
+  try {
+    const resp = await fetch("/api/cpa/upload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        api_url: $("cpaApiUrl").value.trim(),
+        api_key: $("cpaApiKey").value.trim(),
+        only_with_rt: $("cpaOnlyRt").checked,
+        include_unverified: $("cpaIncludePending").checked,
+        emails: getSelectedEmails(".cpa-row-chk"),
+      }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || resp.status);
+    $("cpaUploadNote").textContent = `推送完成：成功 ${data.succeeded}/${data.total}，失败 ${data.failed}`;
+  } catch (err) {
+    $("cpaUploadNote").textContent = `推送失败: ${err.message}`;
+  } finally {
+    $("cpaUploadBtn").disabled = false;
+  }
+});
+
+$("cpaDeleteSelBtn").addEventListener("click", async () => {
+  const emails = getSelectedEmails(".cpa-row-chk");
+  if (!emails.length) return;
+  if (!confirm(`确认从 CPA 号池删除已勾选的 ${emails.length} 个账号？（不会影响 ChatGPT Session 号池）`)) return;
+  await fetch("/api/cpa/accounts/delete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ emails }),
+  });
+  loadCpaAccounts();
+});
+
+// ---------- CHATGPT SESSION 面板 ----------
+function filterSessRows(accounts, filter) {
+  return accounts.filter((r) => {
+    if (filter === "web_ready") return r.web_session_ready;
+    if (filter === "ready") return r.session_ready;
+    if (filter === "at_only") return r.has_web_at && !r.has_web_session && !["banned", "failed"].includes(r.status);
+    if (filter === "pending") return r.status === "pending";
+    if (filter === "bad") return r.status === "failed" || r.status === "banned";
+    return true;
+  });
+}
+
+function setSessFilter(nextFilter) {
+  state.sessFilter = nextFilter || "all";
+  document.querySelectorAll("[data-sess-filter]").forEach((el) => {
+    el.classList.toggle("active-sess", el.dataset.sessFilter === state.sessFilter);
+  });
+  renderSessTable();
+}
+
+async function loadSessAccounts() {
+  const data = await (await fetch("/api/session/accounts")).json();
+  state.sessAccounts = data.accounts || [];
+  const validEmails = new Set(state.sessAccounts.map((r) => r.email));
+  state.sessSelected.forEach((em) => { if (!validEmails.has(em)) state.sessSelected.delete(em); });
+  const s = data.summary || {};
+  $("tabSessCount").textContent = String(s.web_ready || 0);
+  $("sessKpiTotal").textContent = String(s.total || 0);
+  $("sessKpiWebReady").textContent = String(s.web_ready || 0);
+  $("sessKpiReady").textContent = String(s.ready || 0);
+  $("sessKpiAtOnly").textContent = String(s.at_only || 0);
+  $("sessKpiBad").textContent = String(s.failed_or_banned || 0);
+  $("sessTagAll").textContent = String(s.total || 0);
+  $("sessTagWebReady").textContent = String(s.web_ready || 0);
+  $("sessTagReady").textContent = String(s.ready || 0);
+  $("sessTagAtOnly").textContent = String(s.at_only || 0);
+  $("sessTagPending").textContent = String(s.pending || 0);
+  $("sessTagBad").textContent = String(s.failed_or_banned || 0);
+  renderSessTable();
+}
+
+function renderSessTable() {
+  const rows = filterSessRows(state.sessAccounts, state.sessFilter);
+  state.sessVisibleCount = rows.length;
+  // 严格跟随当前过滤结果裁剪勾选集合，避免隐藏账号残留被误操作
+  const visibleEmails = rows.map((r) => r.email);
+  const visibleSet = new Set(visibleEmails);
+  state.sessSelected.forEach((em) => { if (!visibleSet.has(em)) state.sessSelected.delete(em); });
+
+  $("sessTableBody").innerHTML = rows.map((r) => {
+    const checked = state.sessSelected.has(r.email) ? "checked" : "";
+    const webBadge = r.has_cookies && r.has_session_token
+      ? '<span class="badge b-ok">Cookies + ST</span>'
+      : r.has_cookies
+        ? '<span class="badge b-ok">Cookies</span>'
+        : r.has_session_token
+          ? '<span class="badge b-ok">SessionToken</span>'
+          : '<span class="badge b-warn">无网页会话</span>';
+    const kindBadge = r.token_kind === "chatgpt_web"
+      ? '<span class="badge b-sess">Web</span> '
+      : r.token_kind === "codex"
+        ? '<span class="badge b-warn">Codex AT</span> '
+        : "";
+    const atBadge = !r.has_web_at
+      ? '<span class="badge b-muted">无 AT</span>'
+      : r.is_expired
+        ? `${kindBadge}<span class="badge b-bad">已过期</span>`
+        : r.is_expiring
+          ? `${kindBadge}<span class="badge b-warn">临期 ${esc(fmtTTL(r.expires_in))}</span>`
+          : `${kindBadge}<span class="badge b-ok">${esc(fmtTTL(r.expires_in))}</span>`;
+    const authBits = [];
+    if (r.has_password) authBits.push("密码");
+    if (r.has_totp) authBits.push("TOTP");
+    return `
+      <tr>
+        <td><input type="checkbox" class="sess-row-chk" value="${esc(r.email)}" ${checked} /></td>
+        <td class="mono">${esc(r.email)}</td>
+        <td>${statusBadge(r.status)}</td>
+        <td>${webBadge}</td>
+        <td>${atBadge}</td>
+        <td class="muted">${authBits.length ? esc(authBits.join(" + ")) : "仅邮箱OTP"}</td>
+        <td class="muted">${esc((r.message || "").slice(0, 60))}</td>
+        <td class="muted">${esc((r.updated_at || "").slice(0, 19).replace("T", " "))}</td>
+        <td style="white-space:nowrap">
+          <button class="ghost sm" data-sess-preview="${esc(r.email)}">JSON</button>
+          <button class="ghost sm" data-sess-one="${esc(r.email)}">取会话</button>
+        </td>
+      </tr>`;
+  }).join("");
+
+  document.querySelectorAll(".sess-row-chk").forEach((c) => c.addEventListener("change", () => {
+    if (c.checked) state.sessSelected.add(c.value); else state.sessSelected.delete(c.value);
+    syncCheckAllState("sessCheckAll", visibleEmails, state.sessSelected);
+    updateSelectedHints();
+  }));
+  syncCheckAllState("sessCheckAll", visibleEmails, state.sessSelected);
+  document.querySelectorAll("[data-sess-preview]").forEach((btn) => btn.addEventListener("click", async () => {
+    const resp = await fetch(`/api/session/preview/${encodeURIComponent(btn.dataset.sessPreview)}`);
+    const data = await resp.json();
+    openJsonModal(`ChatGPT Session JSON · ${data.email}`, data.payload);
+  }));
+  document.querySelectorAll("[data-sess-one]").forEach((btn) => btn.addEventListener("click", () => {
+    startSessRun([btn.dataset.sessOne], true);
+  }));
+  updateSelectedHints();
+}
+
+document.querySelectorAll("[data-sess-filter]").forEach((el) => {
+  el.addEventListener("click", () => setSessFilter(el.dataset.sessFilter));
+});
+$("sessReloadBtn").addEventListener("click", loadSessAccounts);
+$("sessCheckAll").addEventListener("change", (e) => {
+  const checked = e.target.checked;
+  state.sessSelected.clear();
+  document.querySelectorAll(".sess-row-chk").forEach((c) => {
+    c.checked = checked;
+    if (checked) state.sessSelected.add(c.value);
+  });
+  $("sessCheckAll").indeterminate = false;
+  updateSelectedHints();
+});
+$("sessSelectAllVisibleBtn").addEventListener("click", () => {
+  state.sessSelected.clear();
+  document.querySelectorAll(".sess-row-chk").forEach((c) => {
+    c.checked = true;
+    state.sessSelected.add(c.value);
+  });
+  $("sessCheckAll").checked = state.sessVisibleCount > 0;
+  $("sessCheckAll").indeterminate = false;
+  updateSelectedHints();
+});
+$("sessClearSelBtn").addEventListener("click", () => {
+  state.sessSelected.clear();
+  document.querySelectorAll(".sess-row-chk").forEach((c) => { c.checked = false; });
+  $("sessCheckAll").checked = false;
+  $("sessCheckAll").indeterminate = false;
+  updateSelectedHints();
+});
+
+$("sessFile").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  $("sessFileNote").textContent = `正在解析 ${file.name}…`;
+  $("sessRunNote").textContent = `正在导入 ${file.name}…`;
+  try {
+    const resp = await fetch("/api/session/import-file", { method: "POST", body: fd });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+    state.sessFilter = "all";
+    document.querySelectorAll("[data-sess-filter]").forEach((el) => {
+      el.classList.toggle("active-sess", el.dataset.sessFilter === "all");
+    });
+    state.sessSelected = new Set(data.emails || []);
+    $("sessFileNote").textContent = `✓ 已读取 ${file.name}（识别 ${data.imported} 个账号，已导入 Session 号池并自动勾选）`;
+    $("sessRunNote").textContent = `已导入 ${data.imported} 个账号到 Session 号池，可直接点「开始获取 ChatGPT Session」`;
+    await loadSessAccounts();
+  } catch (err) {
+    $("sessFileNote").textContent = `✗ 导入失败: ${err.message}`;
+    $("sessRunNote").textContent = `导入失败: ${err.message}`;
+  } finally {
+    e.target.value = "";
+  }
+});
+
+$("sessImportOnlyBtn").addEventListener("click", async () => {
+  const text = $("sessInput").value.trim();
+  if (!text) { $("sessRunNote").textContent = "输入框为空"; return; }
+  const resp = await fetch("/api/session/import", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (resp.ok) {
+    state.sessFilter = "all";
+    document.querySelectorAll("[data-sess-filter]").forEach((el) => {
+      el.classList.toggle("active-sess", el.dataset.sessFilter === "all");
+    });
+    state.sessSelected = new Set(data.emails || []);
+    $("sessRunNote").textContent = `已导入 ${data.imported} 个账号到 Session 号池并自动勾选`;
+  } else {
+    $("sessRunNote").textContent = `失败: ${data.detail || resp.status}`;
+  }
+  loadSessAccounts();
+});
+
+async function startSessRun(overrideEmails = null, skipInput = false) {
+  if ($("sessRunBtn").disabled) {
+    $("sessRunNote").textContent = "已有 Session 任务运行中，请先取消或等待完成";
+    return;
+  }
+  $("sessRunBtn").disabled = true;
+  $("sessRunNote").textContent = "提交 ChatGPT Session 任务…";
+  try {
+    const selected = overrideEmails ?? getSelectedEmails(".sess-row-chk");
+    const resp = await fetch("/api/session/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: $("sessAction").value,
+        input_text: skipInput ? "" : $("sessInput").value,
+        emails: selected,
+        new_mailboxes: skipInput ? 0 : Number($("sessNewBoxes").value || 0),
+        cloudmail_group: $("sessMailGroup").value || "",
+        concurrency: Number($("sessConcurrency").value || 2),
+        proxy: $("sessProxy").value.trim(),
+        require_cookies: $("sessRequireCookies").checked,
+      }),
+    });
+    const data = await readJsonSafe(resp);
+    if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+    attachSessTask(data.task_id, `Session 任务 ${data.task_id}（${data.total} 个账号）`);
+  } catch (err) {
+    $("sessRunNote").textContent = `失败: ${err.message}`;
+    $("sessRunBtn").disabled = false;
+  }
+}
+
+function attachSessTask(taskId, noteText) {
+  state.sessTaskId = taskId;
+  $("sessRunBtn").disabled = true;
+  $("sessRunNote").textContent = noteText || `Session 任务 ${taskId}`;
+  $("sessProgressCard").style.display = "";
+  $("sessCancelBtn").style.display = "";
+  $("sessCancelBtn").disabled = false;
+  $("sessCancelBtn").textContent = "取消当前任务";
+  pollSessTask(taskId);
+}
+
+function pollSessTask(taskId) {
+  clearTimeout(state.sessTimer);
+  const step = async () => {
+    const resp = await fetch(`/api/session/task/${taskId}`);
+    if (!resp.ok) {
+      $("sessRunBtn").disabled = false;
+      $("sessCancelBtn").style.display = "none";
+      state.sessTaskId = null;
+      return;
+    }
+    const task = await resp.json();
+    $("sessBar").style.width = task.total ? `${Math.round((task.done / task.total) * 100)}%` : "0%";
+    const activeList = task.active_emails || [];
+    const activeTxt = activeList.length ? ` · 进行中(${activeList.length}): ${activeList.slice(0, 5).join(", ")}` : "";
+    $("sessProgText").textContent = `${task.status} · ${task.done}/${task.total} · 并发 ${task.concurrency || 1}（成功 ${task.ok || 0} / 失败 ${task.failed || 0}）${activeTxt}`;
+    $("sessEvents").innerHTML = (task.events || []).map((ev) => `<div>${esc(ev.message)}</div>`).join("");
+    $("sessEvents").scrollTop = $("sessEvents").scrollHeight;
+    loadSessAccounts();
+    if (task.status === "running" || task.status === "cancelling") {
+      if (task.status === "cancelling") {
+        $("sessCancelBtn").disabled = true;
+        $("sessCancelBtn").textContent = "正在取消…";
+        $("sessRunNote").textContent = "正在取消 Session 任务并关闭浏览器…";
+      }
+      state.sessTimer = setTimeout(step, task.status === "cancelling" ? 600 : 2000);
+    } else {
+      $("sessRunBtn").disabled = false;
+      $("sessCancelBtn").style.display = "none";
+      $("sessCancelBtn").disabled = false;
+      $("sessCancelBtn").textContent = "取消当前任务";
+      state.sessTaskId = null;
+      $("sessRunNote").textContent = task.status === "cancelled" ? "Session 任务已取消" : `Session 任务结束：${task.status}`;
+    }
+  };
+  step();
+}
+
+$("sessRunBtn").addEventListener("click", () => startSessRun());
+$("sessCancelBtn").addEventListener("click", async () => {
+  if (!state.sessTaskId) return;
+  $("sessCancelBtn").disabled = true;
+  $("sessCancelBtn").textContent = "正在取消…";
+  $("sessRunNote").textContent = "正在取消 Session 任务并关闭浏览器…";
+  try {
+    const resp = await fetch(`/api/session/task/${state.sessTaskId}/cancel`, { method: "POST" });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.detail || resp.status);
+    }
+    pollSessTask(state.sessTaskId);
+  } catch (err) {
+    $("sessRunNote").textContent = `取消失败: ${err.message}`;
+    $("sessCancelBtn").disabled = false;
+    $("sessCancelBtn").textContent = "取消当前任务";
+  }
+});
+
+function buildSessExportQuery() {
+  const qs = new URLSearchParams();
+  if ($("sessOnlyCookies").checked) qs.set("only_with_cookies", "true");
+  if ($("sessIncludePending").checked) qs.set("include_unverified", "true");
+  const sel = getSelectedEmails(".sess-row-chk");
+  if (sel.length && sel.length < state.sessAccounts.length) qs.set("emails", sel.join(","));
+  return qs.toString();
+}
+$("sessExportZipBtn").addEventListener("click", () => { window.location.href = `/api/session/export/zip?${buildSessExportQuery()}`; });
+$("sessExportJsonBtn").addEventListener("click", () => { window.location.href = `/api/session/export/json?${buildSessExportQuery()}`; });
+$("sessExportTxtBtn").addEventListener("click", () => {
+  const sel = getSelectedEmails(".sess-row-chk");
+  const poolReadyCount = state.sessAccounts.filter((r) => r.session_ready && r.is_web_at).length;
+  downloadTxtExport(
+    "/api/session/export/txt",
+    {
+      only_with_cookies: $("sessOnlyCookies").checked,
+      include_unverified: $("sessIncludePending").checked,
+      emails: sel.length && sel.length < state.sessAccounts.length ? sel : [],
+    },
+    "chatgpt_session_access_tokens.txt",
+    $("sessExportNote"),
+    "ChatGPT Session Access Token",
+    { selectedCount: sel.length, poolReadyCount },
+  );
+});
+
+$("sessDeleteSelBtn").addEventListener("click", async () => {
+  const emails = getSelectedEmails(".sess-row-chk");
+  if (!emails.length) return;
+  if (!confirm(`确认从 ChatGPT Session 号池删除已勾选的 ${emails.length} 个账号？（不会影响 CPA 号池）`)) return;
+  await fetch("/api/session/accounts/delete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ emails }),
+  });
+  loadSessAccounts();
+});
+
+// ---------- CLOUD MAIL 面板 ----------
+function populateMailGroupSelects() {
+  const opts = ['<option value="">默认组</option>'].concat(
+    state.groups.map((g) => `<option value="${esc(g.name)}">${esc(g.name)}${g.name === state.defaultGroup ? " (默认)" : ""}</option>`)
+  ).join("");
+  $("cpaMailGroup").innerHTML = opts;
+  $("sessMailGroup").innerHTML = opts;
+  $("tabMailCount").textContent = String(state.groups.length);
+  $("topMailHint").textContent = state.defaultGroup ? `默认 Cloud Mail 组：${state.defaultGroup}` : "未配置默认 Cloud Mail 组";
+}
+
+async function loadGroups() {
+  const data = await (await fetch("/api/cloudmail/groups")).json();
+  state.groups = data.groups || [];
+  state.defaultGroup = data.default_group || "";
+  populateMailGroupSelects();
+  $("groups").innerHTML = state.groups.map((g) => `
+    <tr>
+      <td><strong>${esc(g.name)}</strong></td>
+      <td class="mono muted">${esc(g.api_base || "")}</td>
+      <td class="mono muted">${esc(g.admin_email || "")}</td>
+      <td class="muted">${esc((g.domains || []).join(", "))}</td>
+      <td style="white-space:nowrap">
+        ${g.name === state.defaultGroup ? '<span class="badge b-ok">★ 默认</span>' : `<button class="ghost sm" data-set-default="${esc(g.name)}">设默认</button>`}
+        <button class="ghost sm" data-edit-group="${esc(g.name)}">编辑</button>
+        <button class="ghost sm" data-test-group="${esc(g.name)}">测试</button>
+        <button class="danger sm" data-del-group="${esc(g.name)}">删除</button>
+      </td>
+    </tr>`).join("");
+
+  document.querySelectorAll("[data-set-default]").forEach((btn) => btn.addEventListener("click", async () => {
+    await fetch("/api/cloudmail/default", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: btn.dataset.setDefault }),
+    });
+    loadGroups();
+  }));
+  document.querySelectorAll("[data-edit-group]").forEach((btn) => btn.addEventListener("click", () => {
+    const g = state.groups.find((x) => x.name === btn.dataset.editGroup);
+    if (!g) return;
+    $("gName").value = g.name || "";
+    $("gApi").value = g.api_base || "";
+    $("gAdmin").value = g.admin_email || "";
+    $("gPass").value = g.admin_password || "";
+    $("gDomains").value = (g.domains || []).join(", ");
+  }));
+  document.querySelectorAll("[data-test-group]").forEach((btn) => btn.addEventListener("click", async () => {
+    const resp = await fetch("/api/cloudmail/test", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: btn.dataset.testGroup }),
+    });
+    const data2 = await resp.json();
+    $("gnote").textContent = `${btn.dataset.testGroup}: ${data2.message}`;
+  }));
+  document.querySelectorAll("[data-del-group]").forEach((btn) => btn.addEventListener("click", async () => {
+    await fetch(`/api/cloudmail/groups/${encodeURIComponent(btn.dataset.delGroup)}`, { method: "DELETE" });
+    loadGroups();
+  }));
+}
+
+$("gSave").addEventListener("click", async () => {
+  const body = {
+    name: $("gName").value.trim(),
+    api_base: $("gApi").value.trim(),
+    admin_email: $("gAdmin").value.trim(),
+    admin_password: $("gPass").value,
+    domains: $("gDomains").value.split(",").map((s) => s.trim()).filter(Boolean),
+  };
+  const resp = await fetch("/api/cloudmail/groups", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  $("gnote").textContent = resp.ok ? `${body.name} 已保存` : `失败: ${(await resp.json()).detail}`;
+  loadGroups();
+});
+
+$("gTest").addEventListener("click", async () => {
+  const body = {
+    name: $("gName").value.trim(),
+    api_base: $("gApi").value.trim(),
+    admin_email: $("gAdmin").value.trim(),
+    admin_password: $("gPass").value,
+    domains: $("gDomains").value.split(",").map((s) => s.trim()).filter(Boolean),
+  };
+  const resp = await fetch("/api/cloudmail/test", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await resp.json();
+  $("gnote").textContent = data.message;
+});
+
+async function restoreActiveTasks() {
+  try {
+    const [cpaRes, sessRes] = await Promise.all([
+      fetch("/api/cpa/tasks").then((r) => r.json()),
+      fetch("/api/session/tasks").then((r) => r.json()),
+    ]);
+    const cpaTasks = cpaRes.tasks || [];
+    const activeCpa = cpaTasks.find((t) => t.status === "running" || t.status === "cancelling");
+    if (activeCpa) {
+      attachCpaTask(activeCpa.task_id, `恢复监控 CPA 任务 ${activeCpa.task_id}`);
+    } else if (cpaTasks.length) {
+      const last = await fetch(`/api/cpa/task/${cpaTasks[0].task_id}`).then((r) => r.json());
+      $("cpaProgressCard").style.display = "";
+      $("cpaBar").style.width = last.total ? `${Math.round((last.done / last.total) * 100)}%` : "0%";
+      $("cpaProgText").textContent = `最近任务(${last.status}) · ${last.done}/${last.total} · 并发 ${last.concurrency || 1}（成功 ${last.ok || 0} / 失败 ${last.failed || 0}）`;
+      $("cpaEvents").innerHTML = (last.events || []).map((ev) => `<div>${esc(ev.message)}</div>`).join("");
+    }
+    const sessTasks = sessRes.tasks || [];
+    const activeSess = sessTasks.find((t) => t.status === "running" || t.status === "cancelling");
+    if (activeSess) {
+      attachSessTask(activeSess.task_id, `恢复监控 Session 任务 ${activeSess.task_id}`);
+    } else if (sessTasks.length) {
+      const last = await fetch(`/api/session/task/${sessTasks[0].task_id}`).then((r) => r.json());
+      $("sessProgressCard").style.display = "";
+      $("sessBar").style.width = last.total ? `${Math.round((last.done / last.total) * 100)}%` : "0%";
+      $("sessProgText").textContent = `最近任务(${last.status}) · ${last.done}/${last.total} · 并发 ${last.concurrency || 1}（成功 ${last.ok || 0} / 失败 ${last.failed || 0}）`;
+      $("sessEvents").innerHTML = (last.events || []).map((ev) => `<div>${esc(ev.message)}</div>`).join("");
+    }
+  } catch {}
+}
+
+loadGroups();
+loadCpaAccounts();
+loadSessAccounts();
+restoreActiveTasks();
+</script>
+</body>
+</html>
